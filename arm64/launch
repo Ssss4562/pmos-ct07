@@ -6,6 +6,7 @@ mkdir -p "$D" home/ct07/.config/gtk-3.0 home/ct07/.config/fastfetch
 cp panel.xml "$D/xfce4-panel.xml"
 cp gtk.css home/ct07/.config/gtk-3.0/gtk.css
 cp fastfetch.jsonc home/ct07/.config/fastfetch/config.jsonc
+cp fastfetch-small.jsonc home/ct07/.config/fastfetch/compact.jsonc
 chown -R 10000:10000 home/ct07/.config
 setsid chroot /run/ct07-x /bin/busybox su -s /bin/sh ct07 -c '/bin/sh /desktop' </dev/null >/run/ct07-desktop.log 2>&1 &
 sleep 3

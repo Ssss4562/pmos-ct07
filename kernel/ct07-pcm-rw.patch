@@ -1,0 +1,30 @@
+--- a/sound/soc/mediatek/mt_soc_audio_v3/mt_soc_pcm_dl1_i2s0Dl1.c
++++ b/sound/soc/mediatek/mt_soc_audio_v3/mt_soc_pcm_dl1_i2s0Dl1.c
+@@ -120,10 +120,8 @@
+ };
+ 
+ static struct snd_pcm_hardware mtk_I2S0dl1_hardware = {
+-	.info = (SNDRV_PCM_INFO_MMAP |
+-	SNDRV_PCM_INFO_INTERLEAVED |
+-	SNDRV_PCM_INFO_RESUME |
+-	SNDRV_PCM_INFO_MMAP_VALID),
++	/* CT07 uses the copy callback. The vendor page callback has no backing page. */
++	.info = SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_RESUME,
+ 	.formats =   SND_SOC_ADV_MT_FMTS,
+ 	.rates =        SOC_HIGH_USE_RATE,
+ 	.rate_min =     SOC_HIGH_USE_RATE_MIN,
+--- a/sound/soc/mediatek/mt_soc_audio_v3/mt_soc_pcm_capture.c
++++ b/sound/soc/mediatek/mt_soc_audio_v3/mt_soc_pcm_capture.c
+@@ -79,10 +79,8 @@
+ static int mtk_afe_capture_probe(struct snd_soc_platform *platform);
+ 
+ static struct snd_pcm_hardware mtk_capture_hardware = {
+-	.info = (SNDRV_PCM_INFO_MMAP |
+-	SNDRV_PCM_INFO_INTERLEAVED |
+-	SNDRV_PCM_INFO_RESUME |
+-	SNDRV_PCM_INFO_MMAP_VALID),
++	/* CT07 uses the copy callback. The vendor page callback has no backing page. */
++	.info = SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_RESUME,
+ 	.formats =      SND_SOC_ADV_MT_FMTS,
+ 	.rates =        SOC_HIGH_USE_RATE,
+ 	.rate_min =     SOC_HIGH_USE_RATE_MIN,

@@ -1,11 +1,10 @@
 {
-  "logo": { "type": "none" },
-  "display": { "separator": " " },
+  "logo": { "source": "alpine_small", "position": "top", "padding": { "right": 0 } },
   "modules": [
-    { "type": "os", "key": "OS", "format": "{name} {version-id} {arch}" },
-    { "type": "kernel", "key": "Linux", "format": "{release}" },
-    { "type": "cpu", "key": "CPU", "format": "{cores-logical} online" },
-    { "type": "memory", "key": "RAM", "format": "{used} / {total}" },
-    { "type": "uptime", "key": "Up" }
+    "title", "separator", "os", "host", "kernel", "uptime", "packages", "shell",
+    "display", "de", "wm", "wmtheme", "theme", "icons", "font", "cursor",
+    "terminal", "terminalfont", "cpu", "gpu", "memory", "swap",
+    { "type": "disk", "folders": "/" },
+    "localip", "battery", "poweradapter", "locale", "break", "colors"
   ]
 }

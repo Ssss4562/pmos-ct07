@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+phone=${CT07_PHONE:-../phone}
+mkdir -p ../out
+aarch64-linux-gnu-gcc -static -Os -Wall -s -o ../out/ct07-ble-rx ble-rx.c
+"$phone" 'test "$(uname -r)" = "3.18.140" && test -c /dev/stpbt && cat >/run/ct07-ble-rx && chmod 700 /run/ct07-ble-rx' <../out/ct07-ble-rx
+"$phone" '/run/ct07-ble-rx'

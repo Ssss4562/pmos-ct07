@@ -1,0 +1,59 @@
+#!/bin/sh
+# Use the CT07's own calibration, never export it or mount nvdata writable.
+set -eu
+umask 077
+dir=/run/ct07-gnss
+bin=/opt/ct07-gnss
+test "$(id -u)" = 0
+test "$(uname -r)" = 3.18.140
+mkdir -p "$dir"
+cd "$dir"
+running() {
+    test -r pid || return 1
+    pid=$(cat pid)
+    case "$pid" in ''|*[!0-9]*) return 1;; esac
+    test "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$bin/mnld"
+}
+case "${1:-status}" in
+    start)
+        if running; then echo 'GPS already running'; exit 0; fi
+        test -z "$(pidof mnld || true)"
+        test -c /dev/stpgps && test -c /dev/gps || exit 1
+        test -e /run/ct07-wifi/launcher.log
+        mkdir -p nvd data/misc/gps data/gps_mnl data/agps_supl data/nvram/APCFG/APRDEB data/nvram/md/NVRAM/CALIBRAT
+        grep -qx PARTNAME=nvdata /sys/class/block/mmcblk0p18/uevent
+        mount -t ext4 -o ro,noload,noexec,nosuid,nodev /dev/mmcblk0p18 nvd
+        trap 'umount nvd' EXIT
+        for x in APCFG/APRDEB/GPS md/NVRAM/CALIBRAT/EL6N_000; do
+            cp "nvd/$x" "data/nvram/$x"
+        done
+        umount nvd
+        trap - EXIT
+        ln -sf "$bin/libmnl.so" libmnl.so
+        : >mnld.log
+        setsid "$bin/mnld" -c "$bin/gnss.conf" </dev/null >/dev/null 2>&1 &
+        echo "$!" >pid
+        sleep 3
+        running || { echo 'GPS startup failed'; exit 1; }
+        echo 'GPS running'
+        ;;
+    status)
+        if ! running; then echo 'GPS off'; exit 0; fi
+        echo 'GPS running'
+        awk '/epoch tick=/ {
+            last=""
+            for (i=1;i<=NF;i++) if ($i ~ /^(tick|channels|usable|fix)=[0-9]+$/)
+                last=last " " $i
+        } END {print last}' mnld.log
+        ;;
+    stop)
+        if running; then
+            kill -TERM "$pid"
+            for t in 1 2 3 4 5; do sleep 1; running || break; done
+            if running; then echo 'GPS shutdown still pending'; exit 1; fi
+        fi
+        rm -f pid data/nvram/APCFG/APRDEB/GPS data/nvram/md/NVRAM/CALIBRAT/EL6N_000 mnld.log
+        echo 'GPS off'
+        ;;
+    *) echo 'Usage: ct07-gps start|status|stop' >&2; exit 2 ;;
+esac

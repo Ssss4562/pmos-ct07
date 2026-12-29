@@ -31,7 +31,7 @@ if Path('private/tree').is_dir():
     assert idx==matrix
     print('RAM, GIC, PSCI, 72 keypad positions match')
 conn = '/soc/consys@18070000'
-assert prop(conn,'reg') == [0,0x18070000,0,0x200,0,0x180f0000,0,0x5c]
+assert prop(conn,'reg') == [0,0x18070000,0,0x200,0,0x180f0000,0,0x5c,0,0x1100c000,0,0x1000]
 assert prop(conn,'interrupts') == [0,227,8,0,225,8,0,226,8]
 assert prop(conn,'resets')[-1] == 12
 assert prop('/haptics','min-microvolt') == prop('/haptics','max-microvolt') == [2800000]

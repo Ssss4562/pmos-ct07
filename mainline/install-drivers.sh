@@ -38,3 +38,5 @@ grep -q 'ct07-meter' "$mfd/mt6397-core.c"
 grep -q MT6735_TOPRGU_CONN_MCU_RST "$wdt"
 cp ct07-camera.c "$soc/"
 grep -q ct07-camera "$soc/Makefile" || echo 'obj-$(CONFIG_COMMON_CLK_MT6735_IMGSYS) += ct07-camera.o' >>"$soc/Makefile"
+cp ct07-audio.c staging/sound/
+grep -q ct07-audio staging/sound/Makefile || echo 'obj-$(CONFIG_SND_PCM) += ct07-audio.o' >>staging/sound/Makefile

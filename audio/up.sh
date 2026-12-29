@@ -13,7 +13,7 @@ if [ -e etc/asound.conf ]; then
     grep -q "^# CT07 v3 external speaker" etc/asound.conf || exit 1
 fi
 cat >etc/asound.conf
-for node in /dev/snd/controlC0 /dev/snd/pcmC0D8p; do
+for node in /dev/snd/controlC0 /dev/snd/pcmC0D8p /dev/snd/pcmC0D1c; do
     test -c "$node"
     chgrp 10000 "$node"
     chmod 660 "$node"

@@ -1,0 +1,25 @@
+&pio {
+	adda_pins: adda-pins {
+		pins {
+			pinmux = <PINMUX_GPIO143__FUNC_AUD_CLK_MOSI>,
+				 <PINMUX_GPIO144__FUNC_AUD_DAT_MISO>,
+				 <PINMUX_GPIO145__FUNC_AUD_DAT_MOSI>;
+		};
+	};
+};
+
+/ {
+	soc {
+		audio@11220000 {
+			compatible = "ctyon,ct07-audio";
+			reg = <0 0x11220000 0 0x10000>;
+			clocks = <&infracfg CLK_INFRA_AUDIO>, <&topckgen CLK_TOP_AUDIO_SEL>;
+			clock-names = "bus", "audio";
+			mediatek,pwrap = <&pwrap>;
+			vaud28-supply = <&mt6328_vaud28_reg>;
+			amp-gpios = <&pio 88 GPIO_ACTIVE_HIGH>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&adda_pins>;
+		};
+	};
+};

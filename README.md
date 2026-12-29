@@ -1,6 +1,8 @@
 # postmarketOS на Ctyon CT07
 
-**[Mainline Live ML2](mainline/README.md)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2). Linux 7.3-rc3, SPI, клавиатура, MT6328, RTC и интернет через USB. Запуск из RAM.
+**[Рабочая ветка ML3 и v3](mainline/ML3.md)** · Проверки динамика и микрофона на обоих ядрах, [Bluetooth и GPS на v3](radio/README.md). На ML3 пока нет зарядки и Wi-Fi. Образ ML3 запускайте только временно через `fastboot boot`. [Сборка и запуск ML3](mainline/README.md).
+
+**[Mainline Live ML2](https://github.com/Ssss4562/pmos-ct07/tree/v4.0.0-ml.2/mainline)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2). Linux 7.3-rc3, SPI, клавиатура, MT6328, RTC и интернет через USB. Запуск из RAM.
 
 **[Постоянный XFCE ARM64 на v3](arm64/README.md)** · Автовход, компактный Thunar, Firefox ESR, fastfetch, заряд в панели и динамик. [Сравнение периферии v3 и ML2](mainline/HARDWARE.md).
 

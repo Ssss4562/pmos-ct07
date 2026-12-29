@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+phone=${CT07_PHONE:-../phone}
+mnl=${CT07_MNL:-../../../android_vendor_ctyon_ct07/proprietary/lib/libmnl.so}
+test -s "$mnl"
+test "$(basename "$mnl")" = libmnl.so
+./build-gps.sh
+"$phone" 'test "$(uname -r)" = 3.18.140 && test -f /etc/ct07-root && test -z "$(pidof mnld || true)"'
+tar -cf - --owner=0 --group=0 ct07-gps -C ../out mnld gnss.conf -C "$(realpath "$(dirname "$mnl")")" libmnl.so |
+"$phone" 'set -eu
+umask 077
+mkdir -p /opt/ct07-gnss
+cd /opt/ct07-gnss
+tar xf -
+chmod 700 mnld ct07-gps
+ln -sf /opt/ct07-gnss/ct07-gps /usr/sbin/ct07-gps
+sync
+./ct07-gps status'

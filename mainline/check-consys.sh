@@ -11,7 +11,7 @@ expected=$(awk -v file="$fw" '$2==file { print $1 }' ../wifi/firmware.sha256)
 }
 ./phone 'set -eu
 test "$(hostname)" = ct07-mainline
-test "$(uname -r)" = 7.3.0-rc3-ct07-ml2
+test "$(uname -r)" = 7.3.0-rc3-ct07-ml3
 cd /sys/bus/platform/devices/18070000.consys
 cat chip_id
 mkdir -p /lib/firmware
