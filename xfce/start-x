@@ -1,0 +1,9 @@
+#!/bin/sh
+R=/run/ct07-x
+cd "$R"
+if ! pidof Xorg >/dev/null; then
+    setsid chroot "$R" /usr/libexec/Xorg :0 vt2 -dpi 96 -auth /home/ct07/.Xauthority -nolisten tcp -noreset -extension GLX -extension MIT-SHM </dev/null >/run/ct07-xorg.log 2>&1 &
+fi
+sleep 2
+tail -22 var/log/Xorg.0.log
+if ! pidof Xorg >/dev/null; then chvt 1; exit 1; fi

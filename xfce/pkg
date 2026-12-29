@@ -1,0 +1,9 @@
+#!/bin/bash
+# Run apk in the phone's XFCE chroot through the existing root SSH key.
+set -eu
+cd "$(dirname "$0")"
+cmd='exec chroot /run/ct07-x /sbin/apk'
+for arg in "$@"; do
+    cmd+=" '${arg//\'/\'\\\'\'}'"
+done
+exec ../phone "$cmd"

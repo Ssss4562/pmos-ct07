@@ -1,0 +1,304 @@
+--- a/init/main.c
++++ b/init/main.c
+@@ -1126,6 +1126,16 @@
+ 	"late",
+ };
+ 
++/* Report a stalled initcall once per stall, including PID 1's stack. */
++static struct task_struct *ct07_init_task;
++static initcall_t ct07_running_fn;
++static void ct07_slow_init(struct work_struct *work)
++{
++	pr_warn("[CT07v2] initcall still pending: %pF\n", ct07_running_fn);
++	sched_show_task(ct07_init_task);
++}
++static DECLARE_DELAYED_WORK(ct07_slow_work, ct07_slow_init);
++
+ static void __init do_initcall_level(int level)
+ {
+ 	initcall_t *fn;
+@@ -1138,8 +1148,17 @@
+ 		   level, level,
+ 		   &repair_env_string);
+ 
+-	for (fn = initcall_levels[level]; fn < initcall_levels[level+1]; fn++)
++	pr_warn("[CT07v2] init level %s\n", initcall_level_names[level]);
++	for (fn = initcall_levels[level]; fn < initcall_levels[level+1]; fn++) {
++		if (level >= 5) {
++			ct07_init_task = current;
++			ct07_running_fn = *fn;
++			schedule_delayed_work(&ct07_slow_work, 5 * HZ);
++		}
+ 		do_one_initcall(*fn);
++		if (level >= 5)
++			cancel_delayed_work_sync(&ct07_slow_work);
++	}
+ }
+ 
+ static void __init do_initcalls(void)
+--- a/kernel/reboot.c
++++ b/kernel/reboot.c
+@@ -260,6 +260,8 @@
+  */
+ void kernel_power_off(void)
+ {
++	pr_emerg("[CT07v2] power off requested by %s\n", current->comm);
++	dump_stack();
+ 	kernel_shutdown_prepare(SYSTEM_POWER_OFF);
+ 	if (pm_power_off_prepare)
+ 		pm_power_off_prepare();
+--- a/drivers/spi/mediatek/mt6735/spi.c
++++ b/drivers/spi/mediatek/mt6735/spi.c
+@@ -1429,6 +1429,7 @@
+ 	 */
+ 	disable_clk(ms);
+ 
++	pr_warn("[CT07v2] SPI master bus %d ready for children\n", master->bus_num);
+ 	ret = spi_register_master(master);
+ 	if (ret) {
+ 		dev_err(&pdev->dev, "spi_register_master fails.\n");
+@@ -1541,7 +1542,9 @@
+ {
+ 	int ret;
+ 
++	pr_warn("[CT07v2] registering SPI master\n");
+ 	ret = platform_driver_register(&mt_spi_driver);
++	pr_warn("[CT07v2] SPI platform driver returned %d\n", ret);
+ 	return ret;
+ }
+ 
+@@ -1550,7 +1553,8 @@
+ 	platform_driver_unregister(&mt_spi_driver);
+ }
+ 
+-module_init(mt_spi_init);
++/* CT07: board info is registered at subsys, mtkfb starts at device. */
++fs_initcall_sync(mt_spi_init);
+ module_exit(mt_spi_exit);
+ 
+ MODULE_DESCRIPTION("mt SPI Controller driver");
+--- a/drivers/misc/mediatek/lcm/ct07_lcm_spi.c
++++ b/drivers/misc/mediatek/lcm/ct07_lcm_spi.c
+@@ -136,6 +136,11 @@
+ #define CT07_LCM_SPI_BOUNCE 64
+ static u8 ct07_lcm_spi_bounce[CT07_LCM_SPI_BOUNCE] __aligned(L1_CACHE_BYTES);
+ static struct ct07_lcm_spi_ctx *ct07_lcm_spi;
++bool ct07_lcm_ready(void);
++bool ct07_lcm_ready(void)
++{
++	return ACCESS_ONCE(ct07_lcm_spi) != NULL;
++}
+ #ifdef CONFIG_CT07_BRINGUP
+ static const char *ct07_lcm_diag_stage_name = "pre_init";
+ #endif
+@@ -287,7 +292,7 @@
+ 	if (!ctx || !ctx->spi) {
+ 		mutex_unlock(&ct07_lcm_spi_lock);
+ 		ct07_lcm_diag_stage("spi_xfer_before_probe");
+-		pr_err("[CT07_LCM_SPI] transfer before probe\n");
++		pr_warn_once("[CT07_LCM_SPI] transfer before probe\n");
+ 		return -ENODEV;
+ 	}
+ 
+@@ -445,6 +450,7 @@
+ 	struct ct07_lcm_spi_ctx *ctx;
+ 	int ret;
+ 
++	pr_warn("[CT07v2] LCM probe entered\n");
+ 	ct07_lcm_diag_stage("spi_probe");
+ 
+ 	ctx = devm_kzalloc(&spi->dev, sizeof(*ctx), GFP_KERNEL);
+@@ -512,6 +518,7 @@
+ 	mutex_unlock(&ct07_lcm_spi_lock);
+ 
+ 	spi_set_drvdata(spi, ctx);
++	pr_warn("[CT07v2] LCM probe OK\n");
+ 	ct07_lcm_diag_stage("spi_probe_ok");
+ 	dev_notice(&spi->dev, "[CT07_LCM_SPI] probe ok bus=%d cs=%d hz=%d\n",
+ 		   CT07_LCM_SPI_BUS, CT07_LCM_SPI_CS, CT07_LCM_SPI_HZ);
+@@ -552,8 +559,12 @@
+ 	register_reboot_notifier(&ct07_lcm_reboot_nb);
+ 	schedule_delayed_work(&ct07_lcm_diag_work, 5 * HZ);
+ #endif
+-	spi_register_board_info(ct07_lcm_spi_board_info,
++	ret = spi_register_board_info(ct07_lcm_spi_board_info,
+ 				ARRAY_SIZE(ct07_lcm_spi_board_info));
++	if (ret) {
++		pr_err("[CT07v2] board info error %d\n", ret);
++		return ret;
++	}
+ 	ct07_lcm_diag_stage("spi_board_info");
+ 	ret = spi_register_driver(&ct07_lcm_spi_driver);
+ 	if (ret)
+--- a/drivers/misc/mediatek/video/common/mtkfb.c
++++ b/drivers/misc/mediatek/video/common/mtkfb.c
+@@ -77,6 +77,7 @@
+ int ct07_lcm_spi_send_rows(const unsigned char *buf, unsigned int y0,
+ 			   unsigned int rows, unsigned int width, bool whole);
+ extern unsigned int ct07_lcm_spi_epoch;
++extern bool ct07_lcm_ready(void);
+ int ct07_spicap_pending;
+ DECLARE_WAIT_QUEUE_HEAD(ct07_spicap_wq);
+ 
+@@ -444,6 +445,8 @@
+ 			full = ct07_lcm_spi_send_rows((u8 *)ct07_spicap_prev, y0, y1 - y0,
+ 						      ct07_spicap_w,
+ 						      y0 == 0 && y1 == ct07_spicap_h) != 0;
++			if (!full)
++				pr_warn_once("[CT07v2] first SPI frame sent\n");
+ 			ct07_spicap_st.spi_ns += sched_clock() - t;
+ 			ct07_spicap_st.sent++;
+ 			ct07_spicap_st.rows += y1 - y0;
+@@ -733,7 +736,7 @@
+ 	MSG_FUNC_ENTER();
+ 
+ 	bpp = info->var.bits_per_pixel;
+-	m = 1 << bpp;
++	m = 16; /* only the first 16 fbcon pseudo-palette entries */
+ 	if (regno >= m) {
+ 		r = -EINVAL;
+ 		goto exit;
+@@ -749,7 +752,9 @@
+ 		/* ARGB8888 */
+ 		((u32 *) (info->pseudo_palette))[regno] =
+ 		    (0xff000000) |
+-		    ((red & 0xFF00) << 8) | ((green & 0xFF00)) | ((blue & 0xFF00) >> 8);
++		    ((red >> 8) << info->var.red.offset) |
++		    ((green >> 8) << info->var.green.offset) |
++		    ((blue >> 8) << info->var.blue.offset);
+ 		break;
+ 
+ 		/* TODO: RGB888, BGR888, ABGR8888 */
+@@ -977,6 +982,10 @@
+ 
+ 	/* DISPFUNC(); */
+ 
++	if (info->var.xres == 240 && info->var.yres == 320) {
++		info->var.yoffset = var->yoffset;
++		return 0;
++	}
+ 	if (no_update) {
+ 		DISPMSG("FB_ACTIVATE_NO_UPDATE flag found, ignore mtkfb_pan_display_impl\n");
+ 		no_update = false;
+@@ -1273,6 +1282,8 @@
+ 	}
+ 
+ 	set_fb_fix(fbdev);
++	if (var->xres == 240 && var->yres == 320)
++		return 0;
+ 
+ 	fb_layer.layer_id = primary_display_get_option("FB_LAYER");
+ 	fb_layer.layer_enable = 1;
+@@ -2587,6 +2598,82 @@
+ }
+ static DECLARE_DELAYED_WORK(ct07_dsi_retime_work, ct07_dsi_retime);
+ 
++/*
++ * CT07 console mode. The SPI panel has no physical DSI scanout.
++ * fbcon draws into screen_base without issuing pan requests. Copy visible
++ * rows, excluding stride padding, into a DMA-safe MSB-first SPI buffer.
++ */
++static struct task_struct *ct07_console_task;
++
++static int ct07_console_loop(void *arg)
++{
++	struct fb_info *info = arg;
++	u16 *tx;
++	unsigned int age = 0, epoch = 0, sent = 0;
++	int ret;
++
++	tx = kzalloc(240 * 320 * sizeof(*tx), GFP_KERNEL | GFP_DMA);
++	if (!tx) {
++		pr_err("[CT07v2] no console buffer\n");
++		return -ENOMEM;
++	}
++	while (!kthread_should_stop()) {
++		unsigned int x, y, stride, yoff, red, blue;
++		bool dirty = false;
++		msleep(100);
++		if (!ct07_lcm_ready()) {
++			pr_warn_once("[CT07v2] console waiting for LCM probe\n");
++			continue;
++		}
++		if (info->state != FBINFO_STATE_RUNNING)
++			continue;
++
++		stride = ACCESS_ONCE(info->fix.line_length);
++		yoff = ACCESS_ONCE(info->var.yoffset);
++		red = info->var.red.offset;
++		blue = info->var.blue.offset;
++		if (info->var.bits_per_pixel != 32 || info->var.xres != 240 ||
++		    info->var.yres != 320 || stride < 960 || stride % 4 ||
++		    info->screen_size / stride < 320 ||
++		    yoff > info->screen_size / stride - 320 || red > 16 || blue > 16) {
++			pr_warn_once("[CT07v2] unexpected console geometry\n");
++			continue;
++		}
++		for (y = 0; y < 320; y++) {
++			u32 __iomem *row = (u32 __iomem *)(info->screen_base +
++							  (yoff + y) * stride);
++			for (x = 0; x < 240; x++) {
++				u32 p = readl_relaxed(row + x);
++				u16 rgb = (((p >> red) & 0xf8) << 8) |
++					  ((p >> 5) & 0x7e0) |
++					  ((p >> (blue + 3)) & 31);
++				u16 v = cpu_to_be16(rgb);
++				if (tx[y * 240 + x] != v) {
++					tx[y * 240 + x] = v;
++					dirty = true;
++				}
++			}
++		}
++		if (!dirty && sent && epoch == ct07_lcm_spi_epoch && ++age < 50)
++			continue;
++		epoch = ct07_lcm_spi_epoch;
++		ret = ct07_lcm_spi_send_rows((unsigned char *)tx, 0, 320, 240, true);
++		if (ret) {
++			pr_warn_ratelimited("[CT07v2] console SPI error %d\n", ret);
++			sent = 0;
++			msleep(500);
++			continue;
++		}
++		age = 0;
++		if (!sent)
++			pr_warn("[CT07v2] console -> SPI OK stride=%u yoff=%u dirty=%d\n",
++				stride, yoff, dirty);
++		sent = 1;
++	}
++	kfree(tx);
++	return 0;
++}
++
+ static int mtkfb_probe(struct device *dev)
+ {
+ 	struct platform_device *pdev;
+@@ -2764,8 +2851,16 @@
+ 	/* this function will get fb_heap base address to ion for management frame buffer */
+ 	ion_drv_create_FB_heap(mtkfb_get_fb_base(), mtkfb_get_fb_size() - DAL_GetLayerSize());
+ 	fbdev->state = MTKFB_ACTIVE;
+-	ct07_spicap_start();
+-	schedule_delayed_work(&ct07_dsi_retime_work, msecs_to_jiffies(300));
++	if (fbi->var.xres == 240 && fbi->var.yres == 320) {
++		ct07_console_task = kthread_run(ct07_console_loop, fbi, "ct07_console");
++		if (IS_ERR(ct07_console_task)) {
++			pr_err("[CT07v2] console thread error %ld\n", PTR_ERR(ct07_console_task));
++			ct07_console_task = NULL;
++		}
++	} else {
++		ct07_spicap_start();
++		schedule_delayed_work(&ct07_dsi_retime_work, msecs_to_jiffies(300));
++	}
+ 
+ #ifdef FPGA_DEBUG_PAN
+ #if 0
+@@ -2816,6 +2911,10 @@
+ 	MSG_FUNC_ENTER();
+ 	/* FIXME: wait till completion of pending events */
+ 
++	if (ct07_console_task) {
++		kthread_stop(ct07_console_task);
++		ct07_console_task = NULL;
++	}
+ 	fbdev->state = MTKFB_DISABLED;
+ 	mtkfb_free_resources(fbdev, saved_state);
+ 

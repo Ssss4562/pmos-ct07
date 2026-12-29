@@ -1,0 +1,64 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /run /var/log /etc/dropbear
+if [ -e /etc/ct07-root ]; then mode=ROOT; else mode=RAM; fi
+echo "CT07: $mode userspace ready"
+if [ -e /dev/tty1 ]; then
+    chvt 1
+    [ ! -c /dev/fb0 ] || setfont -C /dev/tty1 /etc/ct07.psfu
+    printf '\033[2J\033[HCT07 v3 / pmOS / %s\n%s\n' "$mode" "$(uname -r)" >/dev/tty1
+    [ ! -e /run/reason ] || cat /run/reason >/dev/tty1
+    /usr/bin/ct07-keypad >/run/keypad.log 2>&1 &
+fi
+(
+    for i in $(seq 1 60); do
+        [ -c /dev/fb0 ] && break
+        sleep 0.2
+    done
+    for led in /sys/class/leds/lcd-backlight /sys/class/backlight/*; do
+        [ -f "$led/max_brightness" ] || continue
+        echo $(( $(cat "$led/max_brightness") * 2 / 3 )) > "$led/brightness"
+    done
+    echo "CT07v2: direct SPI console"
+) >/run/display.log 2>&1 &
+(
+    ip link set lo up
+    s=/sys/class/android_usb/android0
+    for i in $(seq 1 60); do
+        [ -e "$s/enable" ] && break
+        [ -e /sys/class/net/usb0 ] && break
+        sleep 0.2
+    done
+    if [ -e "$s/enable" ]; then
+        echo 0 > "$s/enable"
+        echo 18d1 > "$s/idVendor"
+        echo d001 > "$s/idProduct"
+        echo rndis > "$s/functions"
+        echo 1 > "$s/enable"
+    fi
+    for i in $(seq 1 60); do
+        for net in usb0 rndis0; do
+            if [ -e "/sys/class/net/$net" ]; then
+                ip link set "$net" up
+                ip addr add 172.16.42.1/24 dev "$net" || exit 1
+                unudhcpd -i "$net" -s 172.16.42.1 -c 172.16.42.2 &
+                echo "USB 172.16.42.1"
+                exec dropbear -F -E -s -R -p 172.16.42.1:22
+            fi
+        done
+        sleep 0.2
+    done
+    echo 'No USB network'
+) >/run/usb.log 2>&1 &
+case " $(cat /proc/cmdline) " in *" ct07.test=virt "*)
+    (
+        sleep 4
+        cat /run/usb.log
+        ip addr show usb0
+        timeout 4 nc 172.16.42.1 22 </dev/null | head -n1
+        sleep 2
+        cat /run/usb.log
+        ps | grep -E 'ct07-keypad|dropbear|sh -i|getty'
+    ) >/dev/console 2>&1 &
+esac
+exit 0

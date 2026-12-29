@@ -1,0 +1,10 @@
+#!/bin/bash
+set -eu
+src=$(realpath "${1:?Pass the path to the CT07 stock etc/firmware directory}")
+cd "$(dirname "$0")"
+mkdir -p fw
+while read -r hash file; do
+    test -f "$src/$file"
+    cp "$src/$file" fw/
+done <firmware.sha256
+(cd fw && sha256sum -c ../firmware.sha256)

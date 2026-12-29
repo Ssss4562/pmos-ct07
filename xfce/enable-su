@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+python3 - <<'PY' | ../phone 'set -eu
+cd /run/ct07-x
+test -x bin/bbsuid
+chown 0:0 bin/bbsuid bin/busybox root etc/shadow
+chmod 600 etc/shadow
+chroot /run/ct07-x /bin/busybox chpasswd -c sha512
+chmod 4111 bin/bbsuid
+ln -sf /bin/bbsuid bin/su'
+import secrets
+from pathlib import Path
+p = Path('../private/xfce-su')
+if not p.exists():
+    with p.open('x') as out:
+        print(''.join(secrets.choice('0123456789') for _ in range(12)), file=out)
+p.chmod(0o600)
+value = p.read_text().strip()
+if not (len(value) == 12 and value.isascii() and value.isdigit()):
+    raise SystemExit('Invalid private/xfce-su')
+print('root:' + value)
+PY
+echo 'XFCE su password stored on the PC in private/xfce-su'

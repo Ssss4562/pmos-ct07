@@ -1,0 +1,23 @@
+#!/bin/sh
+export DISPLAY=:0 HOME=/home/ct07 XDG_RUNTIME_DIR=/run/user/10000 XDG_CURRENT_DESKTOP=XFCE NO_AT_BRIDGE=1 GTK_A11Y=none GDK_BACKEND=x11 LC_ALL=C.UTF-8
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+cd "$HOME"
+export XAUTHORITY=$HOME/.Xauthority
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then exec dbus-run-session -- /bin/sh /desktop; fi
+echo "$DBUS_SESSION_BUS_ADDRESS" > "$HOME/bus"
+xset s off
+xset -dpms
+export LD_PRELOAD=/legacy-access.so
+xfconf-query -c xsettings -p /Gtk/FontName -n -t string -s "DejaVu Sans 8"
+xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0
+xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "DejaVu Sans Bold 8"
+xfconf-query -c xfce4-terminal -p /font-name -n -t string -s "DejaVu Sans Mono 8"
+xfconf-query -c xfce4-terminal -p /scrolling-bar -n -t string -s TERMINAL_SCROLLBAR_NONE
+xfconf-query -c xfce4-terminal -p /misc-default-geometry -n -t string -s 36x16
+xfconf-query -c xfce4-terminal -p /misc-menubar-default -n -t bool -s false
+xfwm4 --compositor=off &
+xfsettingsd --no-daemon &
+sleep 1
+xfdesktop &
+xfce4-panel --disable-wm-check &
+wait

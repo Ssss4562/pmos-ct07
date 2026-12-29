@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eo pipefail
+cd "$(dirname "$0")"
+tar -C root --exclude='libLLVM*' --exclude='libgallium*' --exclude='./usr/share/fonts/Adwaita' --exclude='./usr/share/fonts/misc' --exclude='./usr/lib/girepository-1.0' --exclude='./var/cache/apk/*.apk' --owner=0 --group=0 -cf - . | gzip -1 | ../phone 'set -e; mkdir /run/ct07-x; cd /run/ct07-x; tar xzf -; du -sh .; free -m'

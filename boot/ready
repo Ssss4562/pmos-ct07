@@ -1,0 +1,5 @@
+#!/bin/sh
+echo "CT07: OpenRC finished, starting getty"
+if [ -c /dev/ttyMT3 ]; then
+    exec /sbin/getty -L 921600 ttyMT3 vt100
+fi

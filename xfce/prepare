@@ -1,0 +1,28 @@
+#!/bin/sh
+set -e
+R=/run/ct07-x
+cd "$R"
+mkdir -p dev sys proc run tmp var/log var/cache/apk var/lib/dbus home/ct07
+for d in dev dev/pts sys proc; do mountpoint -q "$d" || mount -o bind "/$d" "$d"; done
+chmod 1777 tmp
+mkdir -p run/user/10000
+chown 10000:10000 home/ct07 run/user/10000
+chmod 700 run/user/10000
+grep -q '^ct07:' etc/passwd || echo 'ct07:x:10000:10000:CT07:/home/ct07:/bin/sh' >> etc/passwd
+grep -q '^ct07:' etc/group || echo 'ct07:x:10000:' >> etc/group
+[ ! -f /etc/resolv.conf ] || cp -L /etc/resolv.conf etc/resolv.conf
+[ ! -f /etc/localtime ] || cp -L /etc/localtime etc/localtime
+chroot "$R" /bin/sh -c '
+export PATH=/bin:/usr/bin:/usr/sbin:/sbin
+/bin/busybox --install -s 2>/dev/null
+dbus-uuidgen --ensure
+glib-compile-schemas /usr/share/glib-2.0/schemas
+update-mime-database /usr/share/mime || exit 1
+gdk-pixbuf-query-loaders --update-cache
+mkdir -p /tmp/.X11-unix /var/cache/fontconfig /var/lib/xkb
+chmod 1777 /tmp/.X11-unix
+xauth -f /home/ct07/.Xauthority add :0 . "$(head -c 16 /dev/urandom|od -An -tx1|tr -d " \n")"
+chown 10000:10000 /home/ct07/.Xauthority
+/usr/libexec/Xorg -version
+for f in /usr/bin/xf{desktop,wm4} /usr/bin/xfce4-panel /usr/bin/xfdesktop /usr/bin/xfwm4 /usr/libexec/Xorg;do [ -f "$f" ] && /lib/ld-musl-armhf.so.1 --list "$f" 2>&1 |grep "^Error" |head; done
+'

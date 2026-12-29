@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+cd /run/ct07-x
+D=home/ct07/.config/xfce4/xfconf/xfce-perchannel-xml
+mkdir -p "$D"
+cp panel.xml "$D/xfce4-panel.xml"
+chown -R 10000:10000 home/ct07
+setsid chroot /run/ct07-x /bin/busybox su -s /bin/sh ct07 -c '/bin/sh /desktop' </dev/null >/run/ct07-desktop.log 2>&1 &
+sleep 3
+tail -15 /run/ct07-desktop.log

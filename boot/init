@@ -1,0 +1,40 @@
+#!/bin/busybox sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=620,gid=5 devpts /dev/pts
+mount -t tmpfs -o mode=1777 tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+echo 'CT07: initramfs started'
+echo 'CT07: initramfs started' >/dev/kmsg
+echo 1 >/proc/sys/kernel/printk
+case " $(cat /proc/cmdline) " in *" ct07.test=virt "*) ip link set eth0 name usb0;; esac
+if [ -e /dev/tty1 ]; then
+    chvt 1
+    echo "CT07: initramfs" >/dev/tty1
+fi
+if [ -e /use-root ]; then
+    dev=/dev/mmcblk0p22
+    case " $(cat /proc/cmdline) " in *" ct07.test=virt "*) dev=/dev/vda;; esac
+    for i in $(seq 1 80); do
+        [ -b "$dev" ] && break
+        sleep 0.1
+    done
+    if blkid "$dev" | grep -q 'UUID="3a149f12-3945-4ebd-81f4-d54355dd90ec"' &&
+        mount -t ext4 -o rw,noatime "$dev" /newroot; then
+        if [ -f /newroot/etc/ct07-root ] && [ -x /newroot/usr/bin/busybox ]; then
+            echo "CT07: switching to $dev"
+            for d in run sys proc dev; do mount -o move /$d /newroot/$d || exit 1; done
+            exec switch_root /newroot /sbin/init
+        fi
+        umount /newroot
+    fi
+    echo "Root unavailable: RAM mode" >/run/reason
+    cat /run/reason
+fi
+hostname ct07-live
+exec /sbin/init

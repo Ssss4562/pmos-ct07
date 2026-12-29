@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd /run/ct07-wifi
+umask 077
+mkdir -p /run/nvd-ct07 /run/ct07-wifi/nvram/APCFG/APRDEB
+grep -q PARTNAME=nvdata /sys/class/block/mmcblk0p18/uevent
+mount -t ext4 -o ro,noload,noexec,nosuid,nodev /dev/mmcblk0p18 /run/nvd-ct07
+trap 'umount /run/nvd-ct07' EXIT
+cp /run/nvd-ct07/APCFG/APRDEB/WIFI* nvram/APCFG/APRDEB/
+umount /run/nvd-ct07
+trap - EXIT
+mkdir -p /system/etc /data
+for pair in /etc/firmware:fw /system/etc/firmware:fw /data/nvram:nvram; do
+    path=${pair%:*}; target=/run/ct07-wifi/${pair#*:}
+    [ "$(readlink "$path" || :)" = "$target" ] || ln -sT "$target" "$path"
+done
+if [ ! -e /dev/stpwmt ]; then ./wmt_loader; fi
+ls -l /dev/stpwmt /dev/wmtWifi
+if ! pidof launcher; then setsid ./launcher -p /etc/firmware/ </dev/null >launcher.log 2>&1 & fi
+sleep 3
+tail -20 launcher.log
