@@ -1,6 +1,6 @@
 # Исходники и тесты
 
-В основе релиза лежит [дерево ядра CT07](https://github.com/nomorecoolnicknames/android_kernel_ctyon_ct07/tree/02a53177cc0ce7bd115fdc1b61b3bcada5a21e5c) с патчем kernel/ct07-64.patch. В kernel/ лежат конфигурация, сгенерированный cust.dtsi, исходник цикла вывода для тестирования и лицензия Linux. Патч переносит регистрацию SPI, добавляет ожидание готовности панели, прямой вывод RGB565 из framebuffer и диагностику загрузки.
+В основе релиза лежит [дерево ядра CT07](https://github.com/nomorecoolnicknames/android_kernel_ctyon_ct07/tree/02a53177cc0ce7bd115fdc1b61b3bcada5a21e5c) с патчами kernel/ct07-64.patch и kernel/ct07-pcm-rw.patch. Второй патч отключает неисправный mmap на PCM 0,1 и 0,8. В kernel/ лежат конфигурация, сгенерированный cust.dtsi, исходник цикла вывода для тестирования и лицензия Linux. Патч переносит регистрацию SPI, добавляет ожидание готовности панели, прямой вывод RGB565 из framebuffer и диагностику загрузки.
 
 Сборка ядра использует GCC Linaro 4.9.4 2017.01 aarch64-linux-gnu. Для статической клавиатуры нужен arm-linux-gnueabi-gcc той же версии. Обе программы должны быть доступны в PATH. Подготовьте images/ по инструкции из README.
 
@@ -10,6 +10,12 @@ mkdir -p out
 arm-linux-gnueabi-gcc -static -Os -Wall -s boot/keypad.c -o out/ct07-keypad
 python3 boot/image.py images/ct07-live64-v3.img out/rebuilt.img \
   --kernel kernel/src/arch/arm64/boot/Image --keypad out/ct07-keypad
+```
+
+Для сборки тестового образа v3 ROOT с исправлением PCM используйте публичный шаблон v3.0.0-rc.1 и собранное выше ядро.
+
+```sh
+python3 boot/image.py images/ct07-boot64-v3.img out/ct07-boot64-v3-pcm.img --kernel kernel/src/arch/arm64/boot/Image
 ```
 
 Перепаковщик переиспользует оригинальный DTB и базовый initramfs из входного образа. Включает boot/init и boot/setup. Самостоятельно он создаёт шаблон без доступа по SSH. Для персонализации замените шаблон в отдельной копии images/ и запустите prepare.py. Пересборка с нуля всех пакетов rootfs в этом репозитории не автоматизирована.

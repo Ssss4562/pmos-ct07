@@ -1,10 +1,27 @@
 # postmarketOS на Ctyon CT07
 
-**[Рабочая ветка ML3 и v3](mainline/ML3.md)** · Проверки динамика и микрофона на обоих ядрах, [Bluetooth и GPS на v3](radio/README.md). На ML3 пока нет зарядки и Wi-Fi. Образ ML3 запускайте только временно через `fastboot boot`. [Сборка и запуск ML3](mainline/README.md).
+**[Скачать предварительный релиз v4.0.0-ml.3](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.3)** · [Результаты на обоих ядрах](mainline/ML3.md)
 
-**[Mainline Live ML2](https://github.com/Ssss4562/pmos-ct07/tree/v4.0.0-ml.2/mainline)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2). Linux 7.3-rc3, SPI, клавиатура, MT6328, RTC и интернет через USB. Запуск из RAM.
+| Для чего | Файл | Как запустить |
+|---|---|---|
+| Проверить mainline в RAM | `ct07-mainline-live.img` | [Создать ключ и запустить ML3](mainline/README.md) |
+| Проверить исправление звука на установленной v3 ROOT | `ct07-boot64-v3-pcm.img` | [Временно загрузить ядро v3](#v3-pcm) |
+
+**Оба файла предназначены для временного запуска через `fastboot boot`. Не прошивайте их в boot или userdata.** В ML3 пока нет зарядки и Wi-Fi. Звонки, SMS и камера не работают на обоих ядрах.
 
 **[Постоянный XFCE ARM64 на v3](arm64/README.md)** · Автовход, компактный Thunar, Firefox ESR, fastfetch, заряд в панели и динамик. [Сравнение периферии v3 и ML2](mainline/HARDWARE.md).
+
+<a id="v3-pcm"></a>
+## Проверка нового ядра на установленной v3 ROOT
+
+Требуется CT07 с уже настроенной системой v3 ROOT в userdata и разблокированным загрузчиком. Сохраните резервную копию данных. Ядро 3.18.140 исправляет ошибку mmap при работе с динамиком и микрофоном. Используется существующая система на eMMC с доступом на запись. Внесённые в неё изменения сохраняются. Подключите только один CT07 в fastboot и выполните команды на ПК в новом каталоге.
+
+```sh
+gh release download v4.0.0-ml.3 -R Ssss4562/pmos-ct07 -p ct07-boot64-v3-pcm.img -p SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && fastboot boot ct07-boot64-v3-pcm.img
+```
+
+В режиме ROOT используется ваш ключ SSH из установленной системы. Если на экране RAM, загрузка из userdata не удалась. В резервном initramfs список ключей SSH пуст. Обычная перезагрузка вернёт ранее установленное ядро. [Настройка ALSA](audio/README.md) · [Проверки Bluetooth и GPS](radio/README.md)
 
 ## Версия v3 с XFCE и Wi-Fi
 

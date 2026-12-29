@@ -6,15 +6,17 @@
 
 ## Первый запуск
 
-ML3 находится в разработке. Соберите его из этой версии исходников. Опубликованный v4.0.0-ml.2 содержит предыдущее ядро. [Проверки на аппарате](ML3.md).
+Скачайте шаблон ML3 и добавьте собственный ключ для доступа по USB. [Проверки на аппарате](ML3.md).
 
-На Linux нужны Git, gh, Python 3, OpenSSH, dtc с fdtget и fdtput, fastboot и разблокированный загрузчик с поддержкой временной загрузки. К ПК подключайте только один CT07 в fastboot. [Файлы релиза](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2).
+На Linux нужны Git, gh, Python 3, OpenSSH, dtc с fdtget и fdtput, fastboot и разблокированный загрузчик с поддержкой временной загрузки. К ПК подключайте только один CT07 в fastboot. [Файлы релиза](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.3).
 
 ```sh
-# Из mainline после сборки ML3, описанной ниже
-(cd dist && sha256sum --ignore-missing -c SHA256SUMS)
-python3 prepare.py
-fastboot boot out/ct07-mainline-live.img
+git clone --branch v4.0.0-ml.3 --depth 1 https://github.com/Ssss4562/pmos-ct07.git
+cd pmos-ct07/mainline
+gh release download v4.0.0-ml.3 -D dist -p ct07-mainline-live.img -p SHA256SUMS
+(cd dist && sha256sum --ignore-missing -c SHA256SUMS) &&
+  python3 prepare.py &&
+  fastboot boot out/ct07-mainline-live.img
 ```
 
 В шаблоне из dist список разрешённых ключей пуст. Скрипт создаёт локальную пару Ed25519 в private, помещает только публичный ключ в initramfs и обновляет адрес конца initramfs во встроенном DTB. Храните private и out у себя. Для входа по USB используйте персонализированный образ из out.
@@ -56,7 +58,7 @@ CT07_MODE=mainline ./xfce/up.sh
 
 После первого входа выполните `./check-live.sh` на ПК. Скрипт сверит файлы текущего Live с локальным initramfs и проверит SPI, ввод, USB и резерв памяти. Тест `./qemu.sh` после prepare.py требует qemu-system-aarch64 и свободный порт 32430 на localhost. Он проверяет ядро, initramfs и SSH на виртуальной плате virt. Скрипт `./test-panel.sh` проверяет формирование RGB565 и повторную отправку при ошибке SPI на хосте. Исходник отдельного теста 96 МиБ находится в ram-test.c.
 
-Для сборки нужны кросс-компилятор aarch64-linux-gnu-gcc со статической libc, binutils AArch64, make, GCC, flex, bison, bc, curl, tar, bzip2 и утилиты первого запуска. Скрипт использует конфигурацию ct07.config и исходники ядра из staging.tar.gz. Архив ядра в релизе соответствует revision. Локальные изменения вносят install-drivers.sh и DTS платы. Для базового initramfs нужен публичный шаблон Live v3, SHA-256 проверяется в pack.py. Бинарные пакеты armv7 берутся из этого шаблона, сборка всех пакетов с нуля не автоматизирована.
+Для сборки нужны кросс-компилятор aarch64-linux-gnu-gcc со статической libc, binutils AArch64, make, GCC, flex, bison, bc, curl, tar, bzip2 и утилиты первого запуска. Скрипт использует конфигурацию ct07.config и исходники ядра из staging.tar.gz. Архив ядра из релиза ML1 соответствует revision. Локальные изменения вносят install-drivers.sh и DTS платы. Для базового initramfs нужен публичный шаблон Live v3, SHA-256 проверяется в pack.py. Бинарные пакеты armv7 берутся из этого шаблона, сборка всех пакетов с нуля не автоматизирована.
 
 Из отдельной чистой копии репозитория в каталоге mainline выполните
 
