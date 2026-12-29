@@ -1,0 +1,93 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /etc/dropbear /var/log
+if ! grep -q ct07.test=virt /proc/cmdline; then
+    (
+        sleep 50
+        if ! grep -qs configured /sys/class/udc/*/state && [ ! -f /run/stay ]; then
+            echo 7 >/proc/sys/kernel/printk
+            {
+                echo "CT07: USB unavailable, exiting Live"
+                cat /sys/kernel/debug/devices_deferred /sys/class/udc/*/state
+                tail -12 /run/usb.log
+                tail -6 /run/ssh.log
+                tail -5 /run/keypad.log
+            } 2>&1 | while read -r line; do echo "CT07: $line" >/dev/kmsg; done
+            sleep 2
+            reboot -f
+        fi
+    ) >/run/fallback.log 2>&1 &
+fi
+if [ -c /dev/tty1 ]; then
+    chvt 1
+    /usr/bin/ct07-keypad >/run/keypad.log 2>&1 &
+fi
+(
+    for i in $(seq 1 80); do
+        [ ! -c /dev/fb0 ] || break
+        sleep 0.1
+    done
+    if [ -c /dev/fb0 ]; then
+        setfont -C /dev/tty1 /etc/ct07.psfu
+        printf '\033[2J\033[HCT07 MAINLINE / RAM\n%s\n' "$(uname -r)" >/dev/tty1
+        printf 'SPI 240x320 / USB SSH\nPress OK for shell\n' >/dev/tty1
+    fi
+) >/run/display.log 2>&1 &
+(
+    set -e
+    ip link set lo up
+    case " $(cat /proc/cmdline) " in
+      *" ct07.test=virt "*) ip link set eth0 name usb0 ;;
+      *)
+        mount -t configfs configfs /sys/kernel/config
+        mkdir /sys/kernel/config/usb_gadget/ct07
+        cd /sys/kernel/config/usb_gadget/ct07
+        echo 0x18d1 >idVendor
+        echo 0xd001 >idProduct
+        echo 0x0200 >bcdUSB
+        mkdir -p strings/0x409 configs/c.1/strings/0x409
+        echo Ctyon >strings/0x409/manufacturer
+        echo CT07-mainline >strings/0x409/product
+        echo CT07-ML1 >strings/0x409/serialnumber
+        echo RNDIS >configs/c.1/strings/0x409/configuration
+        mkdir functions/rndis.usb0
+        echo 02:43:54:07:00:01 >functions/rndis.usb0/dev_addr
+        echo 02:43:54:07:00:02 >functions/rndis.usb0/host_addr
+        ln -s functions/rndis.usb0 configs/c.1/
+        for i in $(seq 1 150); do
+            udc=$(ls /sys/class/udc | head -n1)
+            [ -z "$udc" ] || break
+            sleep 0.2
+        done
+        [ -n "$udc" ] || { echo "No MUSB UDC" >/dev/tty1; exit 1; }
+        echo "$udc" >UDC
+        cd /
+        ;;
+    esac
+    ip link set usb0 up
+    ip addr add 172.16.42.1/24 dev usb0
+    unudhcpd -i usb0 -s 172.16.42.1 -c 172.16.42.2 &
+    echo "CT07 mainline: USB 172.16.42.1" >/dev/kmsg || :
+    echo "USB 172.16.42.1" >/dev/tty1 || :
+) >/run/usb.log 2>&1 &
+# Start SSH independently of the gadget setup shell and console messages.
+(
+    until ip -4 addr show dev usb0 2>/dev/null | grep -q 'inet 172\.16\.42\.1/'; do
+        sleep 1
+    done
+    while :; do
+        dropbear -F -E -s -R -p 172.16.42.1:22
+        echo "Dropbear exited ($?), retrying" >/dev/kmsg
+        sleep 5
+    done
+) >>/run/ssh.log 2>&1 &
+cat >/bin/ml <<'END'
+#!/bin/sh
+uname -r
+ip -4 addr show dev usb0
+tail -3 /run/usb.log
+tail -4 /run/ssh.log
+tail -1 /run/keypad.log
+END
+chmod +x /bin/ml
+exit 0

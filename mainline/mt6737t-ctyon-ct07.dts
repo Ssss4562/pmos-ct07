@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/dts-v1/;
+#include "mt6735.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+
+/* The stock secure monitor needs a separate power-domain handoff for SMP. */
+/delete-node/ &cpu1;
+/delete-node/ &cpu2;
+/delete-node/ &cpu3;
+
+/ {
+	model = "Ctyon CT07";
+	compatible = "ctyon,ct07", "mediatek,mt6737t", "mediatek,mt6735";
+	aliases {
+		serial0 = &uart0;
+		spi0 = &spi0;
+	};
+	chosen {
+		stdout-path = "serial0:921600n8";
+	};
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0 0x40000000 0 0x1fea0000>;
+	};
+	reserved-memory {
+		/delete-node/ memory@78000000;
+		/delete-node/ memory@7e000000;
+		/delete-node/ memory@7f800000;
+		boot-reserved@40000000 {
+			/* Firmware writes CONNSYS messages at 0x40080400 after boot. */
+			reg = <0 0x40000000 0 0x100000>;
+			no-map;
+		};
+		ram-console@43f00000 {
+			reg = <0 0x43f00000 0 0x10000>;
+			no-map;
+		};
+		ramoops@43f10000 {
+			compatible = "ramoops";
+			reg = <0 0x43f10000 0 0xd0000>;
+			record-size = <4096>;
+			console-size = <65536>;
+			ftrace-size = <4096>;
+			pmsg-size = <65536>;
+			no-map;
+		};
+		vendor-log@43fe0000 { reg = <0 0x43fe0000 0 0x10000>; no-map; };
+		minidump@43ff0000 {
+			reg = <0 0x43ff0000 0 0x10000>;
+			no-map;
+		};
+		/* Cover modem, connectivity, LK framebuffer and TEE reservations. */
+		firmware@5c000000 {
+			reg = <0 0x5c000000 0 0x3ea0000>;
+			no-map;
+		};
+	};
+	soc {
+		keypad@10003000 {
+			compatible = "ctyon,ct07-keypad";
+			reg = <0 0x10003000 0 0x1000>;
+			clocks = <&infracfg CLK_INFRA_KP>;
+		};
+		spi0: spi@1100a000 {
+			compatible = "mediatek,mt6735-spi", "mediatek,mt7622-spi";
+			reg = <0 0x1100a000 0 0x1000>;
+			interrupts = <GIC_SPI 118 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&topckgen CLK_TOP_SYSPLL3_D2>,
+				 <&topckgen CLK_TOP_SPI_SEL>,
+				 <&pericfg CLK_PERI_SPI0>;
+			clock-names = "parent-clk", "sel-clk", "spi-clk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&spi_pins>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			display@0 {
+				compatible = "ctyon,ct07-lcd";
+				reg = <0>;
+				spi-max-frequency = <32000000>;
+				select-gpios = <&pio 65 GPIO_ACTIVE_LOW>;
+				dc-gpios = <&pio 67 GPIO_ACTIVE_HIGH>;
+				backlight-gpios = <&pio 69 GPIO_ACTIVE_HIGH>;
+			};
+		};
+	};
+};
+
+&pio {
+	spi_pins: spi0-pins {
+		pins {
+			pinmux = <PINMUX_GPIO66__FUNC_SPI_CKA>,
+				 <PINMUX_GPIO68__FUNC_SPI_MOA>;
+		};
+	};
+};
+&uart0 { status = "okay"; };
+&usb2phy { status = "okay"; };
+&usb2 {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+&toprgu {
+	/* The pretimeout interrupt is not configurable from Linux. */
+	/delete-property/ interrupts;
+	timeout-sec = <30>;
+};
+/* No eMMC controller in the first RAM-only test. */
+&mmc0 { status = "disabled"; };
+&mmc1 { status = "disabled"; };
+&mmc2 { status = "disabled"; };

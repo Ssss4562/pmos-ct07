@@ -1,0 +1,19 @@
+#!/bin/busybox sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=620,gid=5 devpts /dev/pts
+mount -t tmpfs -o mode=1777 tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mkdir -p /sys/fs/pstore /sys/kernel/debug
+mount -t pstore pstore /sys/fs/pstore
+mount -t debugfs debugfs /sys/kernel/debug
+hostname ct07-mainline
+echo 'CT07 mainline: initramfs started' >/dev/kmsg
+echo 'CT07 mainline: RAM userspace ready'
+echo 2 >/proc/sys/kernel/printk
+exec /sbin/init

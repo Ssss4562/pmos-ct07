@@ -1,5 +1,9 @@
 # postmarketOS на Ctyon CT07
 
+**[Mainline Live ML1](mainline/README.md)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.1). Linux 7.3-rc3, консоль, клавиатура и USB SSH. Запуск из RAM.
+
+## Версия v3 с XFCE и Wi-Fi
+
 Экспериментальный порт для кнопочного **CT07 с MT6737, экраном SPI 240×320 и штатным LK**. Ядро Linux 3.18.140 ARM64 запускает 32-битную систему Nura edge / postmarketOS armv7. Доступны консоль, USB RNDIS с SSH и отдельный рабочий стол XFCE на tmpfs.
 
 [Скачать v3.0.0-rc.1](https://github.com/Ssss4562/pmos-ct07/releases/tag/v3.0.0-rc.1) · [Что проверено и известные проблемы](TESTS.md) · [Сборка](BUILD.md)
