@@ -1,0 +1,38 @@
+#!/bin/sh
+export DISPLAY=:0 HOME=/home/ct07 XDG_RUNTIME_DIR=/run/user/10000 XDG_CURRENT_DESKTOP=XFCE NO_AT_BRIDGE=1 GTK_A11Y=none GDK_BACKEND=x11 LC_ALL=C.UTF-8
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+cd "$HOME"
+export XAUTHORITY=$HOME/.Xauthority
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then exec dbus-run-session -- /bin/sh /desktop; fi
+mkdir -p Documents Downloads Pictures
+echo "$DBUS_SESSION_BUS_ADDRESS" > "$HOME/.ct07-bus"
+xset s off
+xset -dpms
+export LD_PRELOAD=/legacy-access.so
+pref() { xfconf-query -c "$1" -p "/$2" -n -t "$3" -s "$4"; }
+pref xsettings Gtk/FontName string 'DejaVu Sans 8'
+pref xsettings Xft/DPI int 80
+pref xsettings Gtk/ToolbarIconSize int 1
+pref xfce4-desktop desktop-icons/style int 0
+pref xfwm4 general/title_font string 'DejaVu Sans Bold 7'
+pref xfwm4 general/borderless_maximize bool true
+pref xfce4-terminal font-name string 'DejaVu Sans Mono 8'
+pref xfce4-terminal scrolling-bar string TERMINAL_SCROLLBAR_NONE
+pref xfce4-terminal misc-default-geometry string 35x15
+pref xfce4-terminal misc-menubar-default bool false
+pref thunar last-window-width int 220
+pref thunar last-window-height int 248
+pref thunar last-window-maximized bool true
+pref thunar last-icon-view-zoom-level string THUNAR_ZOOM_LEVEL_38_PERCENT
+pref thunar last-side-pane string void
+pref thunar last-menubar-visible bool false
+pref thunar last-statusbar-visible bool false
+pref thunar misc-thumbnail-mode string THUNAR_THUMBNAIL_MODE_NEVER
+gio mime inode/directory thunar.desktop
+xfwm4 --compositor=off &
+xfsettingsd --no-daemon &
+/ct07-fit &
+sleep 1
+xfdesktop &
+xfce4-panel --disable-wm-check &
+wait

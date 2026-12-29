@@ -30,6 +30,12 @@ if Path('private/tree').is_dir():
         matrix[int(bit)] = keys[symbol]
     assert idx==matrix
     print('RAM, GIC, PSCI, 72 keypad positions match')
+conn = '/soc/consys@18070000'
+assert prop(conn,'reg') == [0,0x18070000,0,0x200,0,0x180f0000,0,0x5c]
+assert prop(conn,'interrupts') == [0,227,8,0,225,8,0,226,8]
+assert prop(conn,'resets')[-1] == 12
+assert prop('/haptics','min-microvolt') == prop('/haptics','max-microvolt') == [2800000]
+assert prop('/soc/camera@15008200','reg') == [0,0x15008200,0,4]
 for node in ('11230000','11240000','11250000'):
     assert subprocess.check_output(['fdtget',D,'/soc/mmc@'+node,'status'],text=True).strip()=='disabled'
 ranges=[]

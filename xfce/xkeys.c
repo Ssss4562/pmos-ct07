@@ -108,8 +108,8 @@ static int move(int code, int step)
 }
 int main(int argc, char **argv)
 {
-    // Compat evdev ABI on the 64-bit MTK kernel always uses 32-bit timeval.
-    struct { unsigned sec, usec; unsigned short type, code; int value; } ev;
+    // The kernel uses native word size for this evdev timestamp.
+    struct { unsigned long sec, usec; unsigned short type, code; int value; } ev;
     int held = 0, a, b, c, e;
     long long next = 0;
     struct pollfd p = {0, POLLIN, 0};

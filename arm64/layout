@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd /opt/ct07-x64
+cp asound.conf etc/asound.conf
+mkdir -p etc/X11
+cp xorg.conf etc/X11/xorg.conf
+mkdir -p usr/lib/firefox-esr/defaults/pref
+cp user.js usr/lib/firefox-esr/defaults/pref/ct07.js
+sed -i 's/^user_pref(/pref(/' usr/lib/firefox-esr/defaults/pref/ct07.js
+mkdir -p usr/lib/firefox-esr/browser/defaults/profile/chrome
+cp userChrome.css usr/lib/firefox-esr/browser/defaults/profile/chrome/
+mkdir -p home/ct07/.mozilla/firefox
+cd home/ct07/.mozilla/firefox
+if [ ! -e profiles.ini ]; then
+    mkdir -p ct07.default/chrome
+    cp ../../../../userChrome.css ct07.default/chrome/
+    cp ../../../../user.js ct07.default/
+    printf '[General]\nStartWithLastProfile=1\nVersion=2\n[Profile0]\nName=default\nIsRelative=1\nPath=ct07.default\nDefault=1\n' >profiles.ini
+    chown -R 10000:10000 ..
+    # Start the provisioned compact profile when XFCE calls its browser helper.
+    cd ../../../..
+    rm -f usr/bin/firefox
+    cat >usr/bin/firefox <<'BROWSER'
+#!/bin/sh
+exec /usr/bin/firefox-esr --profile "$HOME/.mozilla/firefox/ct07.default" "$@"
+BROWSER
+    chmod 755 usr/bin/firefox
+fi

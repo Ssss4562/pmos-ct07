@@ -6,6 +6,18 @@ test -s out/owner.cpio.gz
 ./phone 'set -e
 test "$(hostname)" = ct07-mainline
 test ! -e /dev/mmcblk0
+test "$(uname -r)" = 7.3.0-rc3-ct07-ml2
+test -c /dev/rtc0
+test -r /sys/class/backlight/ct07/brightness
+for id in 0 1 2 3; do test -c /dev/i2c-$id; done
+for name in mtk-pmic-keys mtk-kpd regulator-haptic; do
+    grep -qx "$name" /sys/class/input/event*/device/name
+done
+cat /sys/class/rtc/rtc0/date /sys/class/rtc/rtc0/time
+cat /sys/class/power_supply/ct07-usb/online
+cat /sys/class/power_supply/ct07-battery/voltage_now
+test -r /sys/bus/platform/devices/18070000.consys/chip_id
+test -r /sys/bus/platform/devices/15008200.camera/sensor_id
 grep -q "^40000000-400fffff : reserved" /proc/iomem
 test "$(cat /sys/class/graphics/fb0/virtual_size)" = 240,320
 test "$(cat /sys/class/graphics/fb0/stride)" = 1024

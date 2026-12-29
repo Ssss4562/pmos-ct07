@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+umask 077
+test -f /etc/ct07-root
+test "$(uname -r)" = 3.18.140
+grep -q '^/dev/mmcblk0p22 / ext4 rw,' /proc/mounts
+test -x /etc/runlevels/default/local
+test ! -e /etc/local.d/ct07-desktop.start
+test ! -e /opt/ct07-desktop
+test ! -e /opt/ct07-desktop.new
+test ! -e /opt/ct07-x64
+if [ "$(df -k / | awk 'END{print $4}')" -lt "$(($1 + 98304))" ]; then
+    echo "Not enough free space on the v3 root filesystem" >&2
+    exit 1
+fi
+if [ "${2:-}" = --wifi ]; then
+    cd /run/ct07-wifi
+    test -s wifi.conf
+    test -x wmt_loader
+    test -x launcher
+    test -s fw/WIFI_RAM_CODE_6735
+fi
+dest=/opt/ct07-desktop.new
+mkdir -m 700 "$dest"
+mkdir -m 755 /opt/ct07-x64
+if [ "${2:-}" = --wifi ]; then
+    mkdir "$dest/wifi"
+    cp -R fw wmt_loader launcher wifi.conf "$dest/wifi/"
+    chmod 600 "$dest/wifi/wifi.conf"
+fi

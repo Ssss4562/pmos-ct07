@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+test -f /etc/ct07-root
+test ! -e /etc/local.d/ct07-desktop.start
+test ! -e /opt/ct07-desktop
+cd /opt/ct07-desktop.new
+test -s epoch
+test -x /opt/ct07-x64/usr/libexec/Xorg
+test -x /opt/ct07-x64/ct07-xkeys
+test -x /opt/ct07-x64/ct07-fit
+test -s /opt/ct07-x64/desktop
+for f in start network ct07-desktop.start start-x switch wmt-start; do
+    test -s "$f"
+    sh -n "$f"
+    chown 0:0 "$f"
+    chmod 700 "$f"
+done
+cd /opt
+mv ct07-desktop.new ct07-desktop
+cp ct07-desktop/ct07-desktop.start /etc/local.d/.ct07-desktop.start.tmp
+chmod 700 /etc/local.d/.ct07-desktop.start.tmp
+mv /etc/local.d/.ct07-desktop.start.tmp /etc/local.d/ct07-desktop.start
+sync
+echo 'Installed. Disable with: touch /opt/ct07-desktop/disabled'

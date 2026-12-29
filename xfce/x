@@ -2,7 +2,7 @@
 cd "$(dirname "$0")"
 ../phone 'chroot /run/ct07-x /bin/busybox su -s /bin/sh ct07 -c "exec /bin/sh -s"' <<SH
 export DISPLAY=:0 HOME=/home/ct07 XDG_RUNTIME_DIR=/run/user/10000 XDG_CURRENT_DESKTOP=XFCE NO_AT_BRIDGE=1 GTK_A11Y=none GDK_BACKEND=x11 LC_ALL=C.UTF-8
-export DBUS_SESSION_BUS_ADDRESS=\$(cat /home/ct07/bus) XAUTHORITY=/home/ct07/.Xauthority
+export DBUS_SESSION_BUS_ADDRESS=\$(cat /home/ct07/.ct07-bus 2>/dev/null || cat /home/ct07/bus) XAUTHORITY=/home/ct07/.Xauthority
 cd /home/ct07
 export LD_PRELOAD=/legacy-access.so
 $*

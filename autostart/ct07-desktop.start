@@ -1,0 +1,8 @@
+#!/bin/sh
+# OpenRC local hook. Keep tty1 and USB SSH available on failure.
+[ -f /etc/ct07-root ] && [ -x /opt/ct07-desktop/start ] || exit 0
+[ ! -e /opt/ct07-desktop/disabled ] || exit 0
+[ ! -d /run/ct07-x ] || exit 0
+umask 077
+setsid /opt/ct07-desktop/start </dev/null >/run/ct07-autostart.log 2>&1 &
+exit 0

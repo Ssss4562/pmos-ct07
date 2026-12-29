@@ -13,6 +13,7 @@ ln -sf /bin/bbsuid bin/su'
 import secrets
 from pathlib import Path
 p = Path('../private/xfce-su')
+p.parent.mkdir(mode=0o700, exist_ok=True)
 if not p.exists():
     with p.open('x') as out:
         print(''.join(secrets.choice('0123456789') for _ in range(12)), file=out)

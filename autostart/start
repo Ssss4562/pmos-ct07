@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+base=/opt/ct07-desktop
+R=/run/ct07-x
+cd "$base"
+test "$(uname -r)" = 3.18.140
+test ! -d "$R"
+test -f /etc/ct07-root
+test -c /dev/fb0
+# On units with a reset RTC, avoid starting in 2017 before NTP can run.
+epoch=$(cat epoch)
+if [ "$(date +%s)" -lt "$epoch" ]; then date -u -s "@$epoch" || true; fi
+if [ -s wifi/wifi.conf ] && [ ! -e /run/ct07-wifi ]; then
+    setsid "$base/network" </dev/null >/run/ct07-autowifi.log 2>&1 &
+fi
+umask 022
+trap 'sh "$base/switch" console || chvt 1' EXIT
+test "$(cat /opt/ct07-x64/etc/apk/arch)" = aarch64
+ln -s /opt/ct07-x64 "$R"
+cd "$R"
+if [ -b /dev/zram0 ] && [ "$(cat /sys/block/zram0/disksize)" = 0 ]; then
+    (echo 402653184 >/sys/block/zram0/disksize && mkswap /dev/zram0 && swapon /dev/zram0) || true
+fi
+mkdir -p dev sys proc run tmp var/log var/cache/apk var/lib/dbus home/ct07 root run/user/10000
+chmod 700 root
+mount -t tmpfs -o size=48m,mode=1777 tmpfs tmp
+mount -t tmpfs -o size=12m,mode=755 tmpfs run
+mkdir -p run/user/10000
+chmod 1777 tmp
+for d in dev dev/pts sys proc; do mount -o bind "/$d" "$d"; done
+chown 10000:10000 home/ct07 run/user/10000
+chmod 700 home/ct07 run/user/10000
+[ ! -f /etc/resolv.conf ] || cp -L /etc/resolv.conf etc/resolv.conf
+[ ! -f /etc/localtime ] || cp -L /etc/localtime etc/localtime
+if [ -f etc/asound.conf ] && grep -q '^# CT07 v3 external speaker' etc/asound.conf; then
+    for node in /dev/snd/controlC0 /dev/snd/pcmC0D8p; do
+        [ -c "$node" ] || continue
+        chgrp 10000 "$node"
+        chmod 660 "$node"
+    done
+fi
+chroot "$R" /bin/sh -ec '
+    mkdir -p /tmp/.X11-unix /var/cache/fontconfig /var/lib/xkb
+    chmod 1777 /tmp/.X11-unix
+    cookie=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d " \n")
+    test "${#cookie}" = 32
+    rm -f /home/ct07/.Xauthority /home/ct07/.Xauthority-c /home/ct07/.Xauthority-l
+    xauth -f /home/ct07/.Xauthority add :0 . "$cookie"
+    chown 10000:10000 /home/ct07/.Xauthority
+'
+sh "$base/start-x"
+sh "$R/launch"
+for i in $(seq 1 25); do
+    if pidof xfdesktop >/dev/null && pidof xfwm4 >/dev/null && pidof xfce4-panel >/dev/null; then break; fi
+    sleep 1
+done
+sh "$base/switch" show
+trap - EXIT
+echo 'XFCE ready on tty2'

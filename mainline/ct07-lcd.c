@@ -2,6 +2,7 @@
 /* CT07 NV3029G. Keep LK's panel setup and transfer the changed rows via SPI0. */
 #include <linux/module.h>
 #include <linux/fb.h>
+#include <linux/backlight.h>
 #include <linux/gpio/consumer.h>
 #include <linux/spi/spi.h>
 #include <linux/vmalloc.h>
@@ -99,7 +100,6 @@ static void ct07_refresh(struct work_struct *work)
 		dev_err_ratelimited(&lcd->spi->dev, "SPI transfer failed: %d\n", ret);
 	} else if (lcd->initial) {
 		lcd->initial = false;
-		gpiod_set_value_cansleep(lcd->bl, 1);
 		dev_info(&lcd->spi->dev, "CT07 first SPI frame sent\n");
 	}
 	schedule_delayed_work(&lcd->work, msecs_to_jiffies(ret ? 1000 : 80));
@@ -135,9 +135,25 @@ static const struct fb_ops ct07_ops = {
 	.fb_destroy = ct07_destroy,
 };
 
+static int ct07_brightness(struct backlight_device *bd)
+{
+	struct ct07_lcd *lcd = bl_get_data(bd);
+
+	gpiod_set_value_cansleep(lcd->bl, !!backlight_get_brightness(bd));
+	return 0;
+}
+
+static const struct backlight_ops ct07_bl_ops = {
+	.update_status = ct07_brightness,
+};
+
 static int ct07_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
+	struct backlight_device *bd;
+	const struct backlight_properties props = {
+		.type = BACKLIGHT_RAW, .max_brightness = 1, .brightness = 1,
+	};
 	struct ct07_lcd *lcd;
 	struct fb_info *info;
 	int ret;
@@ -156,6 +172,9 @@ static int ct07_probe(struct spi_device *spi)
 	lcd->bl = devm_gpiod_get(dev, "backlight", GPIOD_OUT_HIGH);
 	if (IS_ERR(lcd->bl))
 		return dev_err_probe(dev, PTR_ERR(lcd->bl), "backlight\n");
+	bd = devm_backlight_device_register(dev, "ct07", dev, lcd, &ct07_bl_ops, &props);
+	if (IS_ERR(bd))
+		return PTR_ERR(bd);
 	lcd->cmd = devm_kzalloc(dev, 8, GFP_KERNEL);
 	lcd->block = devm_kmalloc(dev, WIDTH * BLOCK_ROWS * 2, GFP_KERNEL);
 	lcd->sent = devm_kmalloc(dev, WIDTH * HEIGHT * 2, GFP_KERNEL);

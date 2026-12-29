@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+R=/opt/ct07-x64
+cd "$R"
+test -f /etc/ct07-root
+test "$(cat etc/apk/arch)" = aarch64
+mkdir -p dev sys proc run tmp var/log var/cache/apk var/lib/dbus home/ct07 root etc/X11 etc/gtk-3.0
+chmod 700 root
+chmod 1777 tmp
+for d in dev dev/pts sys proc; do mountpoint -q "$d" || mount -o bind "/$d" "$d"; done
+chmod 700 home/ct07
+chown 10000:10000 home/ct07
+grep -q '^ct07:' etc/passwd || echo 'ct07:x:10000:10000:CT07:/home/ct07:/bin/sh' >> etc/passwd
+grep -q '^ct07:' etc/group || echo 'ct07:x:10000:' >> etc/group
+[ ! -f /etc/resolv.conf ] || cp -L /etc/resolv.conf etc/resolv.conf
+[ ! -f /etc/localtime ] || cp -L /etc/localtime etc/localtime
+chmod 4111 bin/bbsuid
+chroot "$R" /bin/sh -ec '
+export PATH=/bin:/usr/bin:/usr/sbin:/sbin
+/bin/busybox --install -s 2>/dev/null
+dbus-uuidgen --ensure
+glib-compile-schemas /usr/share/glib-2.0/schemas
+update-mime-database /usr/share/mime
+update-desktop-database /usr/share/applications
+gdk-pixbuf-query-loaders --update-cache
+mkdir -p /tmp/.X11-unix /var/cache/fontconfig /var/lib/xkb
+chmod 1777 /tmp/.X11-unix
+ln -sf firefox-esr /usr/bin/firefox
+fastfetch --version
+firefox --version
+apk --print-arch
+'

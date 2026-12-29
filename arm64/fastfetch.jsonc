@@ -1,0 +1,11 @@
+{
+  "logo": { "type": "none" },
+  "display": { "separator": " " },
+  "modules": [
+    { "type": "os", "key": "OS", "format": "{name} {version-id} {arch}" },
+    { "type": "kernel", "key": "Linux", "format": "{release}" },
+    { "type": "cpu", "key": "CPU", "format": "{cores-logical} online" },
+    { "type": "memory", "key": "RAM", "format": "{used} / {total}" },
+    { "type": "uptime", "key": "Up" }
+  ]
+}

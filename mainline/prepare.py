@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Personalize the ML1 Live template locally. No device access."""
+"""Personalize the ML2 Live template locally. No device access."""
 from pathlib import Path
 import gzip
 import os
@@ -29,7 +29,7 @@ def personalize(template, public_key):
     if (not gz.eof or not outer.startswith(b"\xd0\x0d\xfe\xed") or
             raw[IMAGE+56:IMAGE+60] != b"ARM\x64" or
             struct.unpack_from("<I", template, 20)[0] != BASE):
-        raise ValueError("Expected CT07 ML1 Live template")
+        raise ValueError("Expected CT07 ML2 Live template")
     magic, size = struct.unpack_from(">II", raw, DT)
     if magic != 0xd00dfeed or not 40 <= size <= IMAGE - DT:
         raise ValueError("Invalid embedded DTB")
@@ -69,7 +69,7 @@ if __name__ == "__main__":
     Path("out").mkdir(mode=0o700, exist_ok=True)
     key = Path("private/ct07")
     if not key.exists():
-        sp.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "ct07-ml1", "-f", key], check=True)
+        sp.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "ct07-ml2", "-f", key], check=True)
     public = sp.check_output(["ssh-keygen", "-y", "-f", key])
     image, ram, kernel = personalize(template, public)
     Path("out/owner.cpio.gz").write_bytes(ram)

@@ -1,6 +1,8 @@
 # postmarketOS на Ctyon CT07
 
-**[Mainline Live ML1](mainline/README.md)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.1). Linux 7.3-rc3, консоль, клавиатура и USB SSH. Запуск из RAM.
+**[Mainline Live ML2](mainline/README.md)** · [Скачать предварительный релиз](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2). Linux 7.3-rc3, SPI, клавиатура, MT6328, RTC и интернет через USB. Запуск из RAM.
+
+**[Постоянный XFCE ARM64 на v3](arm64/README.md)** · Автовход, компактный Thunar, Firefox ESR, fastfetch, заряд в панели и динамик. [Сравнение периферии v3 и ML2](mainline/HARDWARE.md).
 
 ## Версия v3 с XFCE и Wi-Fi
 
@@ -8,7 +10,7 @@
 
 [Скачать v3.0.0-rc.1](https://github.com/Ssss4562/pmos-ct07/releases/tag/v3.0.0-rc.1) · [Что проверено и известные проблемы](TESTS.md) · [Сборка](BUILD.md)
 
-**Начните с Live. Запись rootfs в userdata уничтожит данные Android.** Этот порт предназначен для экспериментов. Звонки, SMS, камера, звук и глубокий сон не проверены. У Live открытая локальная консоль root. Не оставляйте устройство без присмотра.
+**Начните с Live. Запись rootfs в userdata уничтожит данные Android.** Этот порт предназначен для экспериментов. Звонки, SMS и глубокий сон не проверены. Камера не отвечает по I²C. [Динамик проверен на v3](audio/README.md). У Live открытая локальная консоль root. Не оставляйте устройство без присмотра.
 
 ## Первый запуск с Linux
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+b=/sys/class/power_supply/battery
+read -r level <"$b/capacity" || exit 1
+read -r status <"$b/status" || status=Unknown
+case "$level" in ''|*[!0-9]*) exit 1;; esac
+case "$status" in
+    Charging) mark=+; color='#75e6b3' ;;
+    Full) mark=''; color='#75e6b3' ;;
+    *) mark=''; color='#f4f4f4'; [ "$level" -gt 15 ] || color='#ff967d' ;;
+esac
+printf '<txt><span foreground="%s"><b>%s%s%%</b></span></txt>\n' "$color" "$mark" "$level"

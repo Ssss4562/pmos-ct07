@@ -1,18 +1,18 @@
-# CT07 Mainline Live ML1
+# CT07 Mainline Live ML2
 
-Экспериментальная загрузка из RAM на кнопочном Ctyon CT07 с MT6737T, экраном SPI 240×320 и штатным LK. Ядро Linux 7.3.0-rc3-ct07-ml1 основано на [ветке mt6735-staging](https://gitlab.com/mt6735-mainline/linux/-/tree/3b30abc1ffe123db62a9a6b398b99596622f6631) с локальными драйверами CT07. Патчи платы пока вне upstream. Минимальный initramfs из v3 содержит BusyBox armv7 и статический Dropbear ARM64.
+Экспериментальная загрузка из RAM на кнопочном Ctyon CT07 с MT6737T, экраном SPI 240×320 и штатным LK. Ядро Linux 7.3.0-rc3-ct07-ml2 основано на [ветке mt6735-staging](https://gitlab.com/mt6735-mainline/linux/-/tree/3b30abc1ffe123db62a9a6b398b99596622f6631) с локальными драйверами CT07. Патчи платы пока вне upstream. Минимальный initramfs из v3 содержит BusyBox armv7 и статический Dropbear ARM64.
 
-**Только временный запуск через fastboot boot. Не прошивайте этот образ в boot или userdata.** В ML1 отключены накопители, все изменения пропадут после перезапуска. Локальная консоль даёт root без пароля. Зарядка и контроль батареи не проверены, тестируйте под наблюдением на заряженном телефоне.
+**Только временный запуск через fastboot boot. Не прошивайте этот образ в boot или userdata.** В ML2 отключены накопители, все изменения пропадут после перезапуска. Локальная консоль даёт root без пароля. Зарядка и контроль батареи не проверены, тестируйте под наблюдением на заряженном телефоне.
 
 ## Первый запуск
 
-На Linux нужны Git, gh, Python 3, OpenSSH, dtc с fdtget и fdtput, fastboot и разблокированный загрузчик с поддержкой временной загрузки. К ПК подключайте только один CT07 в fastboot. [Файлы релиза](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.1).
+На Linux нужны Git, gh, Python 3, OpenSSH, dtc с fdtget и fdtput, fastboot и разблокированный загрузчик с поддержкой временной загрузки. К ПК подключайте только один CT07 в fastboot. [Файлы релиза](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.2).
 
 ```sh
-git clone --branch v4.0.0-ml.1 https://github.com/Ssss4562/pmos-ct07.git ct07-ml1
-cd ct07-ml1/mainline
+git clone --branch v4.0.0-ml.2 https://github.com/Ssss4562/pmos-ct07.git ct07-ml2
+cd ct07-ml2/mainline
 mkdir -p dist
-gh release download v4.0.0-ml.1 -D dist -p ct07-mainline-live.img -p SHA256SUMS
+gh release download v4.0.0-ml.2 -D dist -p ct07-mainline-live.img -p SHA256SUMS
 (cd dist && sha256sum --ignore-missing -c SHA256SUMS)
 python3 prepare.py
 fastboot boot out/ct07-mainline-live.img
@@ -38,16 +38,30 @@ fastboot boot out/ct07-mainline-live.img
 
 | Проверка | Результат |
 | --- | --- |
-| Запуск и память | CPU0, таймер 13 МГц, 425 МиБ по free. Четыре прохода по буферу 96 МиБ и повторное чтение 16 МиБ из tmpfs без ошибок |
-| Дисплей | Первый SPI-кадр через 0,48 с от старта ядра. fb0 240×320, XRGB8888, шаг 1024 байта. Счётчики errors и timedout равны нулю |
-| Кнопки | Матрица mtk-kpd, event0, подтверждён ввод на физической клавиатуре. Красная кнопка PMIC не поддержана |
-| USB и SSH | Три интерактивных входа root, 100 из 100 ответов на ping с нагрузкой 1400 байт, возврат 32 МиБ через SSH с совпавшей SHA-256 |
-| Целостность | После резервирования первого МиБ RAM совпали все 19 обычных файлов initramfs, включая Dropbear |
-| Диагностика | Watchdog с таймаутом 30 с, штатная перезагрузка, чтение last_kmsg и pstore из v3 после тёплого перезапуска |
+| Запуск и память | Linux 7.3.0-rc3-ct07-ml2, CPU0, 423 МиБ по free |
+| Дисплей | Первый SPI-кадр через 1,47 с от старта ядра. fb0 240×320, XRGB8888, шаг 1024 байта. Счётчики errors и timedout равны нулю |
+| Ввод | mtk-kpd, mtk-pmic-keys, regulator-haptic. Тест раскладки XKB 0–9, Enter и Backspace прошёл |
+| Загрузка | Проверены QEMU и временный запуск на CT07. По USB SSH сверены все 19 обычных файлов персонализированного initramfs |
+| MT6328 | Напряжение батареи, детектор внешнего питания, чтение RTC. Нет управления зарядкой |
+| Связь | Проверено чтение ID CONNSYS 0x0321. Встроенный Wi-Fi пока работает только в v3 |
+| Рабочий стол | XFCE из дополнений v3 в tmpfs, автоматический вход ct07 после запуска скрипта. Проверено обновление индексов apk через USB |
 
-В журнале остаются сообщения USB PHY о vbus и ожидание sync_state контроллером питания. Счётчик rx_dropped интерфейса usb0 показывал 12 до и после серии ping. В тесте rx_errors и tx_errors были нулевыми.
+## XFCE и интернет через USB
 
-В этой сборке нет eMMC, microSD, Wi-Fi, Bluetooth, полноценного PMIC, данных батареи, звука, модема, камеры, apk и XFCE. Остальные ядра CPU отключены. Для установленной системы с XFCE и Wi-Fi см. [v3](https://github.com/Ssss4562/pmos-ct07/releases/tag/v3.0.0-rc.1).
+В образе Live нет графических пакетов. После запуска ML2 и проверки SSH выполните в каталоге mainline следующие команды. Временный XFCE использует armv7 на 64-битном ядре. Для постоянного рабочего стола aarch64 на v3 см. [отдельную инструкцию](../arm64/README.md).
+
+```sh
+cd ..
+mkdir -p images
+gh release download v3.0.0-rc.1 -D images -p ct07-extras-v3.tar.zst
+tar --zstd -xf images/ct07-extras-v3.tar.zst
+CT07_MODE=mainline ./xfce/up.sh
+./mainline/usb-net.sh
+```
+
+Для последней команды нужны GCC, кросс-компилятор AArch64 со статической libc, pkg-config и libslirp с API v6. Держите процесс запущенным. Во втором терминале в корне репозитория выполните `CT07_MODE=mainline ./xfce/pkg update`. Доступ в интернет идёт через ПК. Скрипт не меняет маршрутизацию хоста. При разрыве SSH временный TAP исчезает. Переключение в консоль и обратно выполняют `CT07_MODE=mainline ./xfce/console` и `CT07_MODE=mainline ./xfce/show`.
+
+В ML2 отключены eMMC и microSD, отсутствуют действующие аудиокарта, видеозахват, Bluetooth и модем. [Предыдущие измерения ML1](https://github.com/Ssss4562/pmos-ct07/tree/v4.0.0-ml.1/mainline) относятся к другому образу.
 
 ## Проверка и пересборка
 

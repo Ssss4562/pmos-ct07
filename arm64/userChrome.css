@@ -1,0 +1,8 @@
+#main-window, #navigator-toolbox, #nav-bar, #tabbrowser-tabs, #urlbar-container {
+  min-width: 0 !important;
+}
+#nav-bar toolbarbutton { padding: 0 !important; }
+#urlbar-container { flex: 1 !important; }
+#PersonalToolbar, #alltabs-button, #firefox-view-button, #sidebar-button,
+#unified-extensions-button, #account-button, #forward-button { display: none !important; }
+:root { --tab-min-height: 24px !important; --toolbarbutton-inner-padding: 3px !important; }
