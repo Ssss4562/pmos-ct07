@@ -1,0 +1,59 @@
+#!/bin/bash
+# Build an offline image in a fresh directory. No phone or block device arguments.
+set -euo pipefail
+sdk=$(realpath "${1:?path to clean arm64 SDK}")
+template=$(realpath "${2:?public ct07-rootfs-v3.ext4.zst}")
+out=$(realpath "${3:?output directory}")
+cd "$(dirname "$0")"
+echo "74206f606f155c691a296f6e7a4f57ce7cb9df4cc4aef5030dc1283ab3bef435  $template" | sha256sum -c -
+test "$(cat "$sdk/root/etc/apk/arch")" = aarch64
+test -x "$sdk/root/usr/bin/xfce4-panel"
+test -x "$sdk/root/usr/bin/Xvfb"
+test -x "$sdk/ct07-xkeys"
+test ! -e "$sdk/root/home/ct07"
+test ! -e "$sdk/root/etc/machine-id"
+chmod u+r "$sdk/root/bin/bbsuid"
+image=$out/ct07-rootfs-xfce.ext4
+test ! -e "$image"
+zstd -qd "$template" -o "$image"
+e2fsck -fn "$image"
+resize2fs "$image" 1536M
+tune2fs -U 9b586fcb-a3ae-4829-989c-5462d2d381de -m 1 "$image"
+m=$(mktemp -d)
+sudo mount -o loop,nodev,nosuid,noexec "$image" "$m"
+trap 'sudo umount "$m" && rmdir "$m"' EXIT
+x=$m/opt/ct07-x64
+b=$m/opt/ct07-desktop
+sudo mkdir -p "$x" "$b"
+tar --owner=0 --group=0 -cf - -C "$sdk/root" . -C "$sdk" ct07-fit ct07-xkeys legacy-access.so | sudo tar -xf - -C "$x"
+sudo cp ../arm64/{battery,desktop,launch,gtk.css,fastfetch.jsonc,fastfetch-small.jsonc,user.js,userChrome.css,panel.xml,layout} ../xfce/{xorg.conf,ct07.menu} ../audio/asound.conf "$x/"
+sudo sed -i 's/^root::/root:!:/' "$x/etc/shadow"
+sudo chmod 600 "$x/etc/shadow"
+sudo cp ../arm64/prepare ../autostart/network ../xfce/switch first-run start-x "$b/"
+sudo cp ../wifi/start "$b/wmt-start"
+date +%s | sudo tee "$b/epoch" >/dev/null
+sudo install -m 700 local.start "$m/etc/local.d/ct07-desktop.start"
+sudo install -m 700 usb-password "$m/etc/ct07-credentials"
+sudo sed -i 's/^root:!:/root:!ct07-first:/' "$m/etc/shadow"
+sudo sed -i 's/^UUID=[^ ]*/UUID=9b586fcb-a3ae-4829-989c-5462d2d381de/' "$m/etc/fstab"
+sudo sed -i '/^::wait:\/sbin\/openrc default/i ::wait:/etc/ct07-credentials' "$m/etc/inittab"
+# Start the USB network as before but wait for the local password setup.
+sed -e '/^case " .*cat \/proc\/cmdline/,$d' \
+    -e '/exec dropbear/c\                while [ ! -e /run/ct07-auth-ready ]; do sleep 1; done\n                exec dropbear -F -E -R -T 3 -l "$net" -p 172.16.42.1:22' ../boot/setup |
+    sudo tee "$m/etc/ct07-setup" >/dev/null
+sed -e '/^test "$(uname -r)"/c\case " $(cat /proc/cmdline) " in *" ct07.test=virt "*) virt=1 ;; *) virt=0; test "$(uname -r)" = 3.18.140 ;; esac' \
+    -e 's|^test -c /dev/fb0|[ "$virt" = 1 ] \|\| test -c /dev/fb0|' \
+    -e 's/seq 1 25/seq 1 120/' \
+    -e '/^sh "$base\/switch" show/c\if [ "$virt" = 1 ]; then\n    for p in Xvfb xfwm4 xfdesktop xfce4-panel; do pidof "$p" >/dev/null; done\n    echo "XFCE ready on Xvfb"; trap - EXIT; exit 0\nfi\nsh "$base/switch" show' ../autostart/start |
+    sudo tee "$b/start" >/dev/null
+sudo chmod 700 "$b"/{start,start-x,first-run,prepare,network,wmt-start,switch}
+sudo test ! -s "$m/root/.ssh/authorized_keys"
+sudo test ! -e "$m/etc/dropbear/dropbear_ed25519_host_key"
+sudo grep -q '^root:!ct07-first:' "$m/etc/shadow"
+sudo grep -q 'ct07-auth-ready' "$m/etc/ct07-setup"
+sudo sh -n "$b/start"
+df -h "$m"
+sudo umount "$m"
+trap - EXIT
+rmdir "$m"
+e2fsck -fn "$image"

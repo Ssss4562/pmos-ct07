@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+base=/opt/ct07-desktop
+cd "$base"
+umask 022
+R=/opt/ct07-x64
+if [ ! -f "$base/initialized" ]; then
+    # Setup generates caches, a local D-Bus machine ID and the Firefox profile.
+    sh "$base/prepare"
+    chroot "$R" /usr/bin/dbus-uuidgen --get >"$R/etc/machine-id"
+    test -s "$R/etc/machine-id"
+    # The MTK 3.18 network stack requires AID_INET on desktop applications.
+    grep -q ':3003:' "$R/etc/group" || echo 'inet:x:3003:ct07' >>"$R/etc/group"
+    for d in proc sys dev/pts dev; do umount "$R/$d"; done
+    sh "$R/layout"
+    touch "$base/initialized"
+fi
+exec sh "$base/start"

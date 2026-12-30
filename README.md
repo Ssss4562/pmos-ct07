@@ -2,6 +2,12 @@
 
 **[Скачать предварительный релиз v4.0.0-ml.3](https://github.com/Ssss4562/pmos-ct07/releases/tag/v4.0.0-ml.3)** · [Результаты на обоих ядрах](mainline/ML3.md)
 
+### Downstream с XFCE для постоянной установки
+
+**[Инструкция для boot64 и userdata](downstream/README.md)** · В релиз добавлены `ct07-downstream-boot64.img`, `ct07-rootfs-xfce.ext4.zst` и `SHA256SUMS-downstream`. Ядро 3.18.140 #2 и XFCE работают на ARM64. Вход по USB SSH доступен по паролю с экрана телефона. Установка заменяет boot и стирает userdata, включая уже установленную систему.
+
+### Временные образы
+
 | Для чего | Файл | Как запустить |
 |---|---|---|
 | Проверить mainline в RAM | `ct07-mainline-live.img` | [Создать ключ и запустить ML3](mainline/README.md) |

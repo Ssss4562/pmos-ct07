@@ -1,0 +1,5 @@
+#!/bin/sh
+# Keep the USB console independent of the desktop.
+[ -f /etc/ct07-root ] && [ ! -e /opt/ct07-desktop/disabled ] || exit 0
+umask 077
+setsid /opt/ct07-desktop/first-run </dev/null >/run/ct07-autostart.log 2>&1 &

@@ -2,9 +2,14 @@
 set -eu
 cd "$(dirname "$0")"
 case ${CT07_MODE:-root} in
+    downstream)
+        mkdir -p -m 700 private
+        exec ssh -F /dev/null -o ConnectTimeout=8 -o PreferredAuthentications=password \
+            -o PubkeyAuthentication=no -o StrictHostKeyChecking=ask \
+            -o UserKnownHostsFile=private/hosts_downstream root@172.16.42.1 "$@" ;;
     mainline) exec ./mainline/phone "$@" ;;
     live|root) mode=${CT07_MODE:-root} ;;
-    *) echo "CT07_MODE must be live, mainline or root" >&2; exit 2 ;;
+    *) echo "CT07_MODE must be live, mainline, downstream or root" >&2; exit 2 ;;
 esac
 test -f private/ct07 || { echo 'Run python3 prepare.py first' >&2; exit 1; }
 exec ssh -F /dev/null -i private/ct07 -o IdentitiesOnly=yes -o ConnectTimeout=6 \

@@ -12,7 +12,7 @@ test -d "$keys" || { echo "Set ALPINE_KEYS to a trusted Alpine apk key directory
 cp -a "$keys" "$work/root/etc/apk/"
 printf '%s\n' https://cdn.alpinelinux.org/alpine/v3.22/{main,community} >"$work/root/etc/apk/repositories"
 cmd=("$apk" --root "$work/root" --arch aarch64)
-mapfile -t packages <packages
+mapfile -t packages <"${CT07_PACKAGES:-packages}"
 "${cmd[@]}" --usermode --initdb --no-scripts add "${packages[@]}"
 chmod u+r "$work/root/bin/bbsuid"
 "${cmd[@]}" fetch --output "$work/sdk" linux-headers musl-dev

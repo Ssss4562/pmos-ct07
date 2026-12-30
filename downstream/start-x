@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+R=/run/ct07-x
+case " $(cat /proc/cmdline) " in
+    *" ct07.test=virt "*) set -- /usr/bin/Xvfb :0 -screen 0 240x320x24 ;;
+    *) set -- /usr/libexec/Xorg :0 vt2 ;;
+esac
+setsid chroot "$R" "$@" -dpi 96 -auth /home/ct07/.Xauthority -nolisten tcp -noreset -extension GLX -extension MIT-SHM </dev/null >/run/ct07-xorg.log 2>&1 &
+pid=$!
+for n in $(seq 1 65); do
+    kill -0 "$pid"
+    if chroot "$R" /bin/sh -c 'DISPLAY=:0 XAUTHORITY=/home/ct07/.Xauthority xdotool getdisplaygeometry' 2>/dev/null; then exit 0; fi
+    sleep .25
+done
+exit 1
